@@ -1,98 +1,53 @@
 <?xml version="1.0" encoding="utf-8"?>
 <model version="NetLogo 7.0.4" snapToGrid="false">
-  <code><![CDATA[breed [ starlings starling ]
-breed [ falcons falcon ]
-
-globals [
-  ground-height
-  roost-x roost-y
-  starling-speed
-  falcon-speed
-  edge-margin
-  caught
-  polarization
-  cluster-count
-  mean-nn-distance
-  dusk
-]
-
-patches-own [ ground? roost? ]
-
-starlings-own [ flockmates nearest-neighbor panic ]
-falcons-own [ target ]
+  <code><![CDATA[turtles-own [ flockmates nearest-neighbor ]
+patches-own [ ground? ]
+globals [ roost-x roost-y ]
 
 to setup
   clear-all
-  set ground-height 8
   set roost-x 0
   set roost-y 45
-  set starling-speed 0.5
-  set falcon-speed 0.8
-  set edge-margin 8
   setup-world
-  setup-starlings
-  setup-falcons
-  update-metrics
+  create-turtles population [
+    setxy (roost-x - 20 + random-float 40) (roost-y - 10 + random-float 20)
+    set heading random 360
+    set size 1.5
+    set color black
+  ]
   reset-ticks
 end
 
 to go
-  if not any? starlings [ stop ]
-  ask starlings [ fly ]
-  ask falcons [ hunt ]
-  update-metrics
+  ask turtles [ flock ]
+  ask turtles [ move ]
   tick
 end
+
+;; environment
 
 to setup-world
   ask patches [
     set ground? pycor < ground-line pxcor
-    set roost? false
-    if ground? [ set pcolor green - 4 ]
+    ifelse ground?
+      [ set pcolor green - 4 ]
+      [ set pcolor sky-color ]
   ]
-  paint-sky
-  draw-treeline
-  draw-roost
-end
-
-to-report ground-line [ x ]
-  report ground-height + 3 * sin (x * 2)
-end
-
-to paint-sky
-  ask patches with [ not ground? ] [ set pcolor sky-color ]
-end
-
-to-report sky-color  ;; patch reporter
-  let t pycor / max-pycor
-  let k 1 - 0.7 * dusk
-  report (list (k * (240 - 90 * t)) (k * (190 - 25 * t)) (k * (140 + 60 * t)))
-end
-
-to draw-treeline
-  repeat 15 [
-    let x random-xcor
-    if abs (x - roost-x) > 24 [
-      stamp-tree x (3 + random 3) (brown - 3 + random-float 2)
-    ]
-  ]
-end
-
-to draw-roost
-  (foreach [-16 -8 0 8 16] [7 9 10 9 7] [ [offset s] ->
-    let x roost-x + offset
-    stamp-tree x s green - 3
-    mark-canopy x (ground-line x + 0.52 * s) (0.35 * s) (0.37 * s)
+  (foreach [-16 -8 0 8 16] [7 9 10 9 7] [ [x s] ->
+    draw-tree (roost-x + x) s green - 3
   ])
 end
 
-to mark-canopy [ cx cy rx ry ]
-  ask patches with [ ((pxcor - cx) / rx) ^ 2 + ((pycor - cy) / ry) ^ 2 <= 1 ] [
-    set roost? true
-  ]
+to-report ground-line [ x ]
+  report 8 + 3 * sin (x * 2)
 end
 
-to stamp-tree [ x s c ]
+to-report sky-color
+  let t pycor / max-pycor
+  report (list (240 - 90 * t) (190 - 25 * t) (140 + 60 * t))
+end
+
+to draw-tree [ x s c ]
   create-turtles 1 [
     setxy x (ground-line x + s * 0.4)
     set shape "tree"
@@ -103,74 +58,98 @@ to stamp-tree [ x s c ]
   ]
 end
 
-to setup-starlings
-  create-starlings population [
-    setxy (roost-x - 20 + random-float 40) (roost-y - 10 + random-float 20)
-    set heading random 360
-    set size 1.5
-    set color [30 26 32]
-  ]
-end
+;; flocking
 
-to fly  ;; starling procedure
+to flock
   find-flockmates
-  ;; TODO flocking rules, roost, edges, predator
-  move starling-speed
-end
-
-to find-flockmates  ;; starling procedure
-  ;; TODO
-  set flockmates no-turtles
-  set nearest-neighbor nobody
-end
-
-to setup-falcons
-  create-falcons num-falcons [
-    setxy random-xcor (ground-height + 10 + random-float (max-pycor - ground-height - 12))
-    set heading random 360
-    set shape "hawk"
-    set color [86 52 28]
-    set size 4
-    set target nobody
+  if any? flockmates [
+    find-nearest-neighbor
+    ifelse distance nearest-neighbor < minimum-separation
+      [ separate ]
+      [ align
+        cohere ]
+  ]
+  if ((xcor - roost-x) / 58) ^ 2 + ((ycor - roost-y) / 25) ^ 2 > 1 [
+    turn-towards (towardsxy roost-x roost-y) 4
+  ]
+  let ahead patch-ahead 4
+  if ahead = nobody or [ground?] of ahead [
+    turn-towards (towardsxy roost-x roost-y) 15
   ]
 end
 
-to hunt  ;; falcon procedure
-  ;; TODO
-  move falcon-speed
+to move
+  let next patch-ahead 0.5
+  if next != nobody and not [ground?] of next [ fd 0.5 ]
 end
 
-to attack!
-  ;; TODO
+to find-flockmates
+  set flockmates min-n-of k-neighbors other turtles [ distance myself ]
 end
 
-to move [ dist ]
-  if can-move? dist [ fd dist ]
+to find-nearest-neighbor
+  set nearest-neighbor min-one-of flockmates [ distance myself ]
 end
 
-to update-metrics
-  ;; TODO
+to separate
+  turn-away ([heading] of nearest-neighbor) max-separate-turn
+end
+
+to align
+  turn-towards average-flockmate-heading max-align-turn
+end
+
+to-report average-flockmate-heading
+  let x-component sum [dx] of flockmates
+  let y-component sum [dy] of flockmates
+  ifelse x-component = 0 and y-component = 0
+    [ report heading ]
+    [ report atan x-component y-component ]
+end
+
+to cohere
+  turn-towards average-heading-towards-flockmates max-cohere-turn
+end
+
+to-report average-heading-towards-flockmates
+  let x-component mean [sin (towards myself + 180)] of flockmates
+  let y-component mean [cos (towards myself + 180)] of flockmates
+  ifelse x-component = 0 and y-component = 0
+    [ report heading ]
+    [ report atan x-component y-component ]
+end
+
+to turn-towards [ new-heading max-turn ]
+  turn-at-most (subtract-headings new-heading heading) max-turn
+end
+
+to turn-away [ new-heading max-turn ]
+  turn-at-most (subtract-headings heading new-heading) max-turn
+end
+
+to turn-at-most [ turn max-turn ]
+  ifelse abs turn > max-turn
+    [ ifelse turn > 0
+        [ rt max-turn ]
+        [ lt max-turn ] ]
+    [ rt turn ]
+end
+
+to-report polarization
+  report sqrt ((mean [dx] of turtles) ^ 2 + (mean [dy] of turtles) ^ 2)
 end
 ]]></code>
   <widgets>
-    <view x="240" wrappingAllowedX="false" y="10" frameRate="30.0" minPycor="0" height="324" showTickCounter="true" patchSize="4.0" fontSize="10" wrappingAllowedY="false" width="804" tickCounterLabel="ticks" maxPycor="80" updateMode="1" maxPxcor="100" minPxcor="-100"></view>
-    <button x="5" y="10" height="40" disableUntilTicks="false" forever="false" kind="Observer" width="70" display="setup">setup</button>
-    <button x="80" y="10" height="40" disableUntilTicks="true" forever="true" kind="Observer" width="70" display="go">go</button>
-    <button x="155" y="10" height="40" disableUntilTicks="true" forever="false" kind="Observer" width="70" display="attack!">attack!</button>
-    <switch x="5" y="60" height="40" on="true" variable="topological?" width="220" display="topological?"></switch>
-    <slider x="5" step="10" y="110" max="1000" width="220" display="population" height="50" min="50" direction="Horizontal" default="400" variable="population"></slider>
-    <slider x="5" step="1" y="165" max="20" width="220" display="k-neighbors" height="50" min="1" direction="Horizontal" default="7" variable="k-neighbors"></slider>
-    <slider x="5" step="0.5" y="220" max="20" width="220" display="vision-radius" height="50" min="0" direction="Horizontal" default="5" variable="vision-radius" units="patches"></slider>
-    <slider x="5" step="0.25" y="275" max="5" width="220" display="minimum-separation" height="50" min="0" direction="Horizontal" default="1" variable="minimum-separation" units="patches"></slider>
-    <slider x="5" step="0.25" y="330" max="20" width="220" display="max-align-turn" height="50" min="0" direction="Horizontal" default="5" variable="max-align-turn" units="degrees"></slider>
-    <slider x="5" step="0.25" y="385" max="20" width="220" display="max-cohere-turn" height="50" min="0" direction="Horizontal" default="3" variable="max-cohere-turn" units="degrees"></slider>
-    <slider x="5" step="0.25" y="440" max="20" width="220" display="max-separate-turn" height="50" min="0" direction="Horizontal" default="1.5" variable="max-separate-turn" units="degrees"></slider>
-    <slider x="5" step="1" y="495" max="80" width="220" display="roost-radius" height="50" min="5" direction="Horizontal" default="30" variable="roost-radius" units="patches"></slider>
-    <slider x="5" step="0.25" y="550" max="10" width="220" display="roost-strength" height="50" min="0" direction="Horizontal" default="2" variable="roost-strength"></slider>
-    <slider x="5" step="1" y="605" max="3" width="220" display="num-falcons" height="50" min="0" direction="Horizontal" default="1" variable="num-falcons"></slider>
-    <slider x="5" step="0.5" y="660" max="30" width="220" display="predator-vision" height="50" min="0" direction="Horizontal" default="10" variable="predator-vision" units="patches"></slider>
-    <slider x="5" step="0.01" y="715" max="1" width="220" display="panic-decay" height="50" min="0" direction="Horizontal" default="0.1" variable="panic-decay"></slider>
-    <plot x="240" autoPlotX="true" yMax="1.0" autoPlotY="true" yAxis="polarization" y="344" xMin="0.0" height="180" legend="false" xMax="100.0" yMin="0.0" width="200" xAxis="ticks" display="Polarization">
+    <view x="240" wrappingAllowedX="false" y="10" frameRate="30.0" minPycor="0" height="567" showTickCounter="true" patchSize="7.0" fontSize="10" wrappingAllowedY="false" width="1015" tickCounterLabel="ticks" maxPycor="80" updateMode="1" maxPxcor="72" minPxcor="-72"></view>
+    <button x="5" y="10" height="40" disableUntilTicks="false" forever="false" kind="Observer" width="105" display="setup">setup</button>
+    <button x="120" y="10" height="40" disableUntilTicks="true" forever="true" kind="Observer" width="105" display="go">go</button>
+    <slider x="5" step="10" y="60" max="1000" width="220" display="population" height="50" min="50" direction="Horizontal" default="400" variable="population"></slider>
+    <slider x="5" step="1" y="115" max="20" width="220" display="k-neighbors" height="50" min="1" direction="Horizontal" default="7" variable="k-neighbors"></slider>
+    <slider x="5" step="0.25" y="170" max="5" width="220" display="minimum-separation" height="50" min="0" direction="Horizontal" default="1" variable="minimum-separation" units="patches"></slider>
+    <slider x="5" step="0.25" y="225" max="20" width="220" display="max-align-turn" height="50" min="0" direction="Horizontal" default="5" variable="max-align-turn" units="degrees"></slider>
+    <slider x="5" step="0.25" y="280" max="20" width="220" display="max-cohere-turn" height="50" min="0" direction="Horizontal" default="3" variable="max-cohere-turn" units="degrees"></slider>
+    <slider x="5" step="0.25" y="335" max="20" width="220" display="max-separate-turn" height="50" min="0" direction="Horizontal" default="1.5" variable="max-separate-turn" units="degrees"></slider>
+    <plot x="5" autoPlotX="true" yMax="1.0" autoPlotY="false" yAxis="polarization" y="395" xMin="0.0" height="170" legend="false" xMax="100.0" yMin="0.0" width="220" xAxis="ticks" display="Polarization">
       <setup></setup>
       <update></update>
       <pen interval="1.0" mode="0" display="default" color="-16777216" legend="true">
@@ -178,52 +157,32 @@ end
         <update>plot polarization</update>
       </pen>
     </plot>
-    <plot x="444" autoPlotX="true" yMax="10.0" autoPlotY="true" yAxis="cluster-count" y="344" xMin="0.0" height="180" legend="false" xMax="100.0" yMin="0.0" width="200" xAxis="ticks" display="Cluster count">
-      <setup></setup>
-      <update></update>
-      <pen interval="1.0" mode="0" display="default" color="-16777216" legend="true">
-        <setup></setup>
-        <update>plot cluster-count</update>
-      </pen>
-    </plot>
-    <plot x="648" autoPlotX="true" yMax="5.0" autoPlotY="true" yAxis="mean-nn-distance" y="344" xMin="0.0" height="180" legend="false" xMax="100.0" yMin="0.0" width="200" xAxis="ticks" display="Mean nearest-neighbor distance">
-      <setup></setup>
-      <update></update>
-      <pen interval="1.0" mode="0" display="default" color="-16777216" legend="true">
-        <setup></setup>
-        <update>plot mean-nn-distance</update>
-      </pen>
-    </plot>
-    <plot x="852" autoPlotX="true" yMax="10.0" autoPlotY="true" yAxis="caught" y="344" xMin="0.0" height="180" legend="false" xMax="100.0" yMin="0.0" width="200" xAxis="ticks" display="Starlings caught">
-      <setup></setup>
-      <update></update>
-      <pen interval="1.0" mode="0" display="default" color="-16777216" legend="true">
-        <setup></setup>
-        <update>plot caught</update>
-      </pen>
-    </plot>
-    <monitor x="240" precision="0" y="534" height="60" fontSize="11" width="110" display="starlings">count starlings</monitor>
-    <monitor x="355" precision="0" y="534" height="60" fontSize="11" width="110" display="caught">caught</monitor>
   </widgets>
   <info><![CDATA[## WHAT IS IT?
 
-(TODO)
+A model of a starling murmuration at dusk, based on a video of thousands of starlings flying above their roost at sunset. The flock keeps changing shape, splits into smaller groups and joins back together, without any bird leading it.
 
 ## HOW IT WORKS
 
-(TODO)
+The world is a side view: x is horizontal position and y is height. Each bird looks at its `k-neighbors` nearest birds, no matter how far they are, and follows three rules from the Flocking model:
+
+- separation: if the nearest bird is closer than `minimum-separation`, turn away from it
+- alignment: otherwise, turn towards the average heading of the neighbors
+- cohesion: and turn towards the neighbors
+
+Birds that fly too far from the roost trees turn back towards them, and birds that get close to the ground or the edge of the world turn away.
 
 ## HOW TO USE IT
 
-(TODO)
+Press SETUP, then GO. The sliders can be changed while the model runs. The plot shows the polarization of the flock, which is 0 when the birds fly in random directions and 1 when they all fly the same way.
 
-## THINGS TO NOTICE
+## THINGS TO TRY
 
-(TODO)
+Set `k-neighbors` to 1 and then to 15 and see how the shape of the flock changes.
 
 ## CREDITS AND REFERENCES
 
-(TODO)
+The flocking rules are adapted from Wilensky, U. (1998). NetLogo Flocking model. http://ccl.northwestern.edu/netlogo/models/Flocking
 ]]></info>
   <turtleShapes>
     <shape name="default" rotatable="true" editableColorIndex="0">
@@ -909,155 +868,6 @@ end
         <point x="225" y="270"></point>
       </polygon>
     </shape>
-    <shape name="hawk" rotatable="true" editableColorIndex="0">
-      <polygon color="-1920102913" filled="true" marked="true">
-        <point x="166" y="230"></point>
-        <point x="165" y="255"></point>
-        <point x="138" y="289"></point>
-        <point x="158" y="304"></point>
-        <point x="171" y="304"></point>
-        <point x="194" y="289"></point>
-        <point x="165" y="255"></point>
-      </polygon>
-      <polygon color="255" filled="true" marked="false">
-        <point x="166" y="222"></point>
-        <point x="165" y="247"></point>
-        <point x="143" y="285"></point>
-        <point x="155" y="295"></point>
-        <point x="176" y="294"></point>
-        <point x="189" y="285"></point>
-        <point x="165" y="247"></point>
-      </polygon>
-      <polygon color="-1920102913" filled="true" marked="true">
-        <point x="175" y="164"></point>
-        <point x="174" y="151"></point>
-        <point x="164" y="144"></point>
-        <point x="145" y="143"></point>
-        <point x="154" y="152"></point>
-        <point x="148" y="171"></point>
-        <point x="142" y="203"></point>
-        <point x="150" y="240"></point>
-        <point x="154" y="262"></point>
-        <point x="165" y="296"></point>
-        <point x="175" y="264"></point>
-        <point x="180" y="240"></point>
-        <point x="184" y="201"></point>
-      </polygon>
-      <polygon color="-1920102913" filled="true" marked="true">
-        <point x="153" y="175"></point>
-        <point x="224" y="159"></point>
-        <point x="285" y="179"></point>
-        <point x="271" y="183"></point>
-        <point x="293" y="199"></point>
-        <point x="275" y="200"></point>
-        <point x="286" y="213"></point>
-        <point x="269" y="213"></point>
-        <point x="277" y="223"></point>
-        <point x="263" y="220"></point>
-        <point x="266" y="227"></point>
-        <point x="227" y="232"></point>
-        <point x="152" y="229"></point>
-      </polygon>
-      <circle x="159" y="145" marked="false" color="255" diameter="7" filled="true"></circle>
-      <polygon color="255" filled="true" marked="false">
-        <point x="144" y="143"></point>
-        <point x="150" y="148"></point>
-        <point x="154" y="144"></point>
-      </polygon>
-      <polygon color="-1920102913" filled="true" marked="true">
-        <point x="168" y="171"></point>
-        <point x="94" y="158"></point>
-        <point x="35" y="177"></point>
-        <point x="51" y="182"></point>
-        <point x="27" y="197"></point>
-        <point x="45" y="198"></point>
-        <point x="34" y="211"></point>
-        <point x="51" y="211"></point>
-        <point x="43" y="221"></point>
-        <point x="57" y="218"></point>
-        <point x="54" y="225"></point>
-        <point x="93" y="230"></point>
-        <point x="168" y="227"></point>
-      </polygon>
-      <polygon color="-1920102913" filled="true" marked="true">
-        <point x="165" y="214"></point>
-        <point x="164" y="239"></point>
-        <point x="142" y="277"></point>
-        <point x="154" y="287"></point>
-        <point x="175" y="286"></point>
-        <point x="188" y="277"></point>
-        <point x="164" y="239"></point>
-      </polygon>
-      <polygon color="255" filled="true" marked="false">
-        <point x="171" y="251"></point>
-        <point x="164" y="246"></point>
-        <point x="143" y="270"></point>
-        <point x="155" y="280"></point>
-        <point x="176" y="279"></point>
-        <point x="189" y="270"></point>
-        <point x="161" y="251"></point>
-      </polygon>
-      <polygon color="-1920102913" filled="true" marked="true">
-        <point x="165" y="201"></point>
-        <point x="164" y="226"></point>
-        <point x="149" y="261"></point>
-        <point x="154" y="274"></point>
-        <point x="175" y="273"></point>
-        <point x="181" y="260"></point>
-        <point x="164" y="226"></point>
-      </polygon>
-      <polygon color="255" filled="false" marked="false">
-        <point x="145" y="142"></point>
-        <point x="154" y="152"></point>
-        <point x="149" y="168"></point>
-        <point x="92" y="158"></point>
-        <point x="33" y="176"></point>
-        <point x="49" y="182"></point>
-        <point x="25" y="196"></point>
-        <point x="45" y="197"></point>
-        <point x="33" y="211"></point>
-        <point x="52" y="211"></point>
-        <point x="42" y="221"></point>
-        <point x="57" y="218"></point>
-        <point x="52" y="225"></point>
-        <point x="93" y="231"></point>
-        <point x="147" y="228"></point>
-        <point x="150" y="240"></point>
-        <point x="150" y="252"></point>
-        <point x="149" y="267"></point>
-        <point x="143" y="271"></point>
-        <point x="145" y="272"></point>
-        <point x="141" y="276"></point>
-        <point x="145" y="281"></point>
-        <point x="137" y="289"></point>
-        <point x="150" y="300"></point>
-        <point x="177" y="300"></point>
-        <point x="194" y="289"></point>
-        <point x="184" y="279"></point>
-        <point x="189" y="275"></point>
-        <point x="185" y="274"></point>
-        <point x="188" y="271"></point>
-        <point x="179" y="262"></point>
-        <point x="181" y="258"></point>
-        <point x="176" y="253"></point>
-        <point x="181" y="240"></point>
-        <point x="181" y="230"></point>
-        <point x="228" y="233"></point>
-        <point x="267" y="227"></point>
-        <point x="261" y="219"></point>
-        <point x="277" y="222"></point>
-        <point x="267" y="213"></point>
-        <point x="286" y="213"></point>
-        <point x="275" y="200"></point>
-        <point x="292" y="198"></point>
-        <point x="271" y="182"></point>
-        <point x="285" y="178"></point>
-        <point x="226" y="159"></point>
-        <point x="175" y="170"></point>
-        <point x="174" y="151"></point>
-        <point x="164" y="144"></point>
-      </polygon>
-    </shape>
   </turtleShapes>
   <linkShapes>
     <shape name="default" curviness="0.0">
@@ -1085,4 +895,42 @@ end
   </linkShapes>
   <previewCommands>setup
 repeat 75 [ go ]</previewCommands>
+  <experiments>
+    <experiment name="k-neighbors" repetitions="5" sequentialRunOrder="true" runMetricsEveryStep="true" timeLimit="1000">
+      <setup>setup</setup>
+      <go>go</go>
+      <metrics>
+        <metric>polarization</metric>
+      </metrics>
+      <constants>
+        <enumeratedValueSet variable="k-neighbors">
+          <value value="1"></value>
+          <value value="3"></value>
+          <value value="7"></value>
+          <value value="15"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="population">
+          <value value="400"></value>
+        </enumeratedValueSet>
+      </constants>
+    </experiment>
+    <experiment name="population" repetitions="5" sequentialRunOrder="true" runMetricsEveryStep="true" timeLimit="1000">
+      <setup>setup</setup>
+      <go>go</go>
+      <metrics>
+        <metric>polarization</metric>
+      </metrics>
+      <constants>
+        <enumeratedValueSet variable="population">
+          <value value="100"></value>
+          <value value="200"></value>
+          <value value="400"></value>
+          <value value="800"></value>
+        </enumeratedValueSet>
+        <enumeratedValueSet variable="k-neighbors">
+          <value value="7"></value>
+        </enumeratedValueSet>
+      </constants>
+    </experiment>
+  </experiments>
 </model>
