@@ -1,0 +1,216 @@
+\documentclass[12pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[indonesian]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{times}
+\renewcommand{\ttdefault}{lmtt}
+\usepackage{graphicx}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{tocloft}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{parskip}
+
+\renewcommand{\cfttoctitlefont}{\hfill\Large\bfseries}
+\renewcommand{\cftaftertoctitle}{\hspace*{\fill}}
+\renewcommand{\cftsecleader}{\cftdotfill{\cftdotsep}}
+\renewcommand{\cftsecfont}{\normalfont}
+\renewcommand{\cftsecpagefont}{\normalfont}
+
+\lstdefinelanguage{NetLogo}{
+  morekeywords={to,to-report,end,report,breed,globals,patches-own,turtles-own,
+    starlings-own,falcons-own,let,set,ask,if,ifelse,ifelse-value,while,repeat,
+    foreach,map,create-turtles,create-starlings,create-falcons,die,stamp,
+    clear-all,reset-ticks,tick,stop,with,of,and,or,not},
+  alsoletter={-?!},
+  sensitive=true,
+  morecomment=[l]{;},
+  morestring=[b]"
+}
+
+\lstset{
+  language=NetLogo,
+  basicstyle=\ttfamily\footnotesize,
+  numbers=left,
+  numberstyle=\tiny\color{gray},
+  keywordstyle=\color{blue!70!black}\bfseries,
+  commentstyle=\color{green!40!black},
+  stringstyle=\color{red!60!black},
+  breaklines=true,
+  frame=single,
+  tabsize=2,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false
+}
+
+\begin{document}
+
+\begin{titlepage}
+  \centering
+  {\Large\bfseries LAPORAN TUGAS BESAR 2\par}
+  \vspace{0.3cm}
+  {\Large\bfseries IF4021 PEMODELAN DAN SIMULASI\par}
+  \vspace{1.5cm}
+  {\LARGE Simulasi Murmurasi Burung Jalak\par}
+  \vspace{1.5cm}
+  \includegraphics[width=5cm]{logo-itb.jpg}\par
+  \vspace{1.5cm}
+  {\large Disusun oleh:\par}
+  \vspace{0.3cm}
+  {\large\bfseries Kelompok X\par}
+  \vspace{0.3cm}
+  {\large
+  \begin{tabular}{l@{\hspace{1.5cm}}l}
+    Syahrizal Bani Khairan & 13523063 \\[0.2cm]
+    Carlo Angkisan & 13523091
+  \end{tabular}\par}
+  \vfill
+  {\Large\bfseries PROGRAM STUDI TEKNIK INFORMATIKA\par}
+  \vspace{0.2cm}
+  {\Large\bfseries SEKOLAH TEKNIK ELEKTRO DAN INFORMATIKA\par}
+  \vspace{0.2cm}
+  {\Large\bfseries INSTITUT TEKNOLOGI BANDUNG\par}
+  \vspace{0.2cm}
+  {\Large\bfseries 2026\par}
+\end{titlepage}
+
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+
+\section{Deskripsi Masalah}
+
+Video yang diberikan memperlihatkan ribuan burung jalak (\textit{starling}) yang terbang berkelompok di atas pepohonan saat matahari terbenam. Fenomena ini disebut murmurasi. Bentuk kawanan terus berubah. Kadang memadat seperti bola, kadang memanjang seperti pita, lalu terbelah dua dan menyatu kembali.
+
+Murmurasi biasanya terjadi menjelang senja di atas \textit{roost}, yaitu tempat burung jalak tidur bersama. Tidak ada burung yang memimpin kawanan. Setiap burung hanya memperhatikan beberapa tetangga terdekatnya, dan bentuk kawanan muncul dari interaksi lokal tersebut. Karena itu kami memodelkannya dengan pendekatan berbasis agen di NetLogo, dengan aturan \textit{boids} (separation, alignment, cohesion) sebagai dasarnya.
+
+Selain kawanan jalak, model ini juga memuat elang yang sesekali menyerang. Burung yang melihat elang akan berbelok menghindar dan menjadi panik. Kepanikan ini menular ke tetangganya, sehingga terlihat gelombang gelap yang menjalar di dalam kawanan (\textit{wave of agitation}). Dari simulasi kami mengamati polarisasi kawanan, jumlah kelompok yang terbentuk, jarak rata-rata ke tetangga terdekat, dan jumlah burung yang tertangkap elang.
+
+\subsection*{Interpretasi Masalah}
+
+Video tidak memberikan angka atau aturan apa pun, sehingga kami menggunakan beberapa asumsi berikut:
+
+\begin{itemize}[itemsep=2pt]
+  \item Dunia simulasi dibuat 2D tampak samping, sama seperti sudut pandang kamera di video. Sumbu x menyatakan posisi horizontal dan sumbu y menyatakan ketinggian. Dunia berukuran 201 $\times$ 81 \textit{patch} dan tidak \textit{wrap}, jadi burung yang mendekati tepi akan berbelok balik.
+  \item Tanah di bagian bawah tidak bisa dilewati burung. Roost berupa lima pohon di tengah bawah. Pohon lain hanya berfungsi sebagai latar.
+  \item Secara \textit{default} setiap burung mengikuti $k = 7$ tetangga terdekat tanpa memedulikan jaraknya (tetangga topologis). Mode metrik, yaitu semua burung dalam radius tertentu, disediakan sebagai pembanding.
+  \item Separation didahulukan. Kalau ada tetangga yang terlalu dekat, alignment dan cohesion dilewati pada \textit{tick} tersebut. Setiap belokan dibatasi sudut maksimum supaya gerakannya halus.
+  \item Kecepatan terbang setiap burung konstan.
+  \item Jalak yang tersentuh elang dianggap tertangkap dan dihapus dari simulasi.
+  \item Burung yang panik digambar lebih gelap. Di video, burung terlihat gelap karena posisi badannya miring saat berbelok, dan perubahan warna ini dipakai sebagai penggantinya.
+\end{itemize}
+
+\clearpage
+\section{Rancangan Model}
+
+\subsection{Agen}
+
+Model ini memiliki dua jenis agen. Jalak (\textit{breed} \texttt{starlings}) jumlahnya diatur dengan slider, sekitar 300 sampai 500 ekor. Setiap jalak menyimpan tiga variabel:
+
+\begin{itemize}[itemsep=2pt]
+  \item \texttt{flockmates}, yaitu tetangga yang diikuti pada \textit{tick} tersebut,
+  \item \texttt{nearest-neighbor}, yaitu tetangga paling dekat,
+  \item \texttt{panic}, yaitu tingkat kepanikan. Nilai 0 berarti tenang.
+\end{itemize}
+
+Elang (\textit{breed} \texttt{falcons}) jumlahnya 0 sampai 3. Elang terbang di sekitar kawanan dan sesekali menyerang jalak yang terpisah atau berada di pinggir kawanan.
+
+\subsection{Aturan Jalak}
+
+Pada setiap \textit{tick}, setiap jalak menjalankan langkah berikut secara berurutan:
+
+\begin{enumerate}[itemsep=2pt]
+  \item Mencari \texttt{flockmates}. Pada mode topologis diambil $k$ burung terdekat. Pada mode metrik diambil semua burung dalam \texttt{vision-radius}.
+  \item Kalau burung terdekat berjarak kurang dari \texttt{minimum-separation}, jalak berbelok menjauhinya (separation) dan langkah 3 dilewati.
+  \item Kalau tidak, jalak menyamakan arah dengan rata-rata arah \texttt{flockmates} (alignment) lalu berbelok ke pusat mereka (cohesion).
+  \item Kalau jaraknya ke roost lebih dari \texttt{roost-radius}, jalak berbelok kembali ke arah roost.
+  \item Kalau terlalu dekat dengan tanah atau tepi dunia, jalak berbelok menjauh.
+  \item Kalau ada elang dalam jarak \texttt{predator-vision}, jalak berbelok menjauhi elang dan nilai \texttt{panic}-nya menjadi maksimum.
+  \item Kalau ada \texttt{flockmates} yang panik, jalak ikut panik dengan nilai sedikit lebih kecil. Dari sinilah muncul \textit{wave of agitation}.
+  \item Nilai \texttt{panic} berkurang sebesar \texttt{panic-decay}. Warna jalak mengikuti nilai ini, makin panik makin gelap.
+  \item Jalak maju sejauh kecepatannya.
+\end{enumerate}
+
+Besar belokan setiap aturan dibatasi sudut maksimum yang bisa diatur dari antarmuka (Tabel~\ref{tab:parameter}).
+
+\subsection{Antarmuka}
+
+Tombol \texttt{setup} menyiapkan dunia dan agen, \texttt{go} menjalankan simulasi, dan \texttt{attack!} memicu serangan elang secara manual. Parameter yang bisa diatur ditunjukkan pada Tabel~\ref{tab:parameter}.
+
+\begin{table}[h]
+  \centering
+  \caption{Parameter pada antarmuka}
+  \label{tab:parameter}
+  \begin{tabular}{ll}
+    \toprule
+    Parameter & Keterangan \\
+    \midrule
+    \texttt{population} & Jumlah jalak \\
+    \texttt{topological?} & Mode tetangga topologis atau metrik \\
+    \texttt{k-neighbors} & Jumlah tetangga pada mode topologis \\
+    \texttt{vision-radius} & Radius tetangga pada mode metrik \\
+    \texttt{minimum-separation} & Jarak minimum antarburung \\
+    \texttt{max-align-turn} & Belokan maksimum alignment \\
+    \texttt{max-cohere-turn} & Belokan maksimum cohesion \\
+    \texttt{max-separate-turn} & Belokan maksimum separation \\
+    \texttt{roost-radius} & Jarak terjauh dari roost sebelum berbalik \\
+    \texttt{roost-strength} & Kuat tarikan ke roost \\
+    \texttt{num-falcons} & Jumlah elang \\
+    \texttt{predator-vision} & Jarak jalak bisa melihat elang \\
+    \texttt{panic-decay} & Penurunan kepanikan per \textit{tick} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Pengukuran}
+
+Selama simulasi berjalan, empat besaran dicatat dan ditampilkan dalam plot.
+
+\begin{table}[h]
+  \centering
+  \caption{Besaran yang diukur}
+  \label{tab:pengukuran}
+  \begin{tabular}{lp{9cm}}
+    \toprule
+    Besaran & Arti \\
+    \midrule
+    Polarisasi & Panjang rata-rata vektor arah semua jalak. Nilai 0 berarti arahnya acak, 1 berarti semua searah \\
+    Jumlah kelompok & Banyaknya kelompok terpisah dalam kawanan \\
+    Jarak ke tetangga terdekat & Rata-rata jarak setiap jalak ke tetangga terdekatnya \\
+    Jumlah tertangkap & Total jalak yang ditangkap elang \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\clearpage
+\section{Implementasi}
+
+% screenshot tampilan dunia dan interface
+
+\clearpage
+\section{Hasil dan Analisis}
+
+% eksperimen BehaviorSpace: topologis vs metrik, nilai k, jumlah elang
+
+\clearpage
+\section{Kesimpulan}
+
+\clearpage
+\appendix
+\section{Source Code}
+
+\lstinputlisting[
+  rangebeginprefix={\ \ <code><![CDATA[},
+  rangeendprefix={]]>},
+  linerange={breed-</code>},
+  includerangemarker=true,
+  firstnumber=1,
+  literate={\ \ <code><![CDATA[}{}0 {]]></code>}{}0
+]{../murmuration.nlogox}
+
+\end{document}
