@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+<model version="NetLogo 7.0.4" snapToGrid="false">
+  <code><![CDATA[breed [leaders leader]
+breed [followers follower]
+turtles-own [cruise-speed]
+followers-own [target-leader reaction-delay observed-headings response-fraction max-turn]
+
+to setup
+  clear-all
+  setup-world
+  create-leaders leader-count [
+    place-bird
+    set color item (who mod 10)
+      [red blue green magenta brown orange violet cyan pink turquoise]
+    set size 2.4
+  ]
+  create-followers (population - leader-count) [
+    place-bird
+    set size 1
+    set reaction-delay 6 + random 13
+    set response-fraction 0.05 + random-float 0.07
+    set max-turn 2 + random-float 3
+    set observed-headings []
+    choose-leader
+  ]
+  reset-ticks
+end
+
+to place-bird
+  setxy random-xcor (14 + random-float (max-pycor - 14))
+  set heading random 360
+  set cruise-speed random-normal 0.5 0.09
+  while [cruise-speed < 0.25 or cruise-speed > 0.75] [
+    set cruise-speed random-normal 0.5 0.09
+  ]
+end
+
+to go
+  ask leaders [
+    rt (random-float 36 - 18)
+    fly
+  ]
+  ask followers [
+    choose-leader
+    respond-to-bearing [heading] of target-leader
+    fly
+  ]
+  tick
+end
+
+to respond-to-bearing [observed-bearing]
+  set observed-headings lput observed-bearing observed-headings
+  if length observed-headings > reaction-delay [
+    let bearing-error subtract-headings (first observed-headings) heading
+    set observed-headings but-first observed-headings
+    let desired-turn response-fraction * bearing-error
+    rt max (list (- max-turn) (min (list max-turn desired-turn)))
+  ]
+end
+
+to fly
+  if abs (xcor + cruise-speed * dx) >= max-pxcor + 0.5 [ set heading (- heading) ]
+  let next-y ycor + cruise-speed * dy
+  if next-y < 13 or next-y > max-pycor [ set heading (180 - heading) ]
+  fd cruise-speed
+end
+
+to choose-leader
+  set target-leader min-one-of leaders [distance myself]
+  set color [color] of target-leader - 2
+end
+
+to setup-world
+  ask patches [
+    ifelse pycor < ground-line pxcor
+      [ set pcolor green - 4 ]
+      [ set pcolor sky-color ]
+  ]
+  (foreach [-16 -8 0 8 16] [7 9 10 9 7] [ [x s] ->
+    draw-tree x s green - 3
+  ])
+end
+
+to-report ground-line [ x ]
+  report 8 + 3 * sin (x * 2)
+end
+
+to-report sky-color
+  let t pycor / max-pycor
+  report (list (240 - 90 * t) (190 - 25 * t) (140 + 60 * t))
+end
+
+to draw-tree [ x s c ]
+  create-turtles 1 [
+    setxy x (ground-line x + s * 0.4)
+    set shape "tree"
+    set size s
+    set color c
+    stamp
+    die
+  ]
+end
+
+]]></code>
+  <widgets>
+    <view x="240" wrappingAllowedX="false" y="10" frameRate="30.0" minPycor="0" height="567" showTickCounter="true" patchSize="7.0" fontSize="10" wrappingAllowedY="false" width="1015" tickCounterLabel="ticks" maxPycor="80" updateMode="1" maxPxcor="72" minPxcor="-72"></view>
+    <button x="5" y="10" height="40" disableUntilTicks="false" forever="false" kind="Observer" width="105" display="setup">setup</button>
+    <button x="120" y="10" height="40" disableUntilTicks="true" forever="true" kind="Observer" width="105" display="go">go</button>
+    <slider x="5" step="10" y="60" max="1000" width="220" display="population" height="50" min="50" direction="Horizontal" default="400" variable="population"></slider>
+    <slider x="5" y="115" width="220" height="50" direction="Horizontal" min="1" max="10" step="1" default="4" display="leader-count" variable="leader-count"></slider>
+  </widgets>
+  <info><![CDATA[## HOW TO USE IT
+
+Choose the total population and number of leaders, then click setup and go. Click go again to pause. Apply population or leader-count changes with setup.
+
+## HOW IT WORKS
+
+The larger birds are leaders. Leaders turn randomly by up to 18 degrees per tick. All birds reflect at the edges of the flight area. After the leaders move, each follower picks the closest leader by straight-line distance. NetLogo breaks exact ties at random.
+
+Followers take a darker shade of their current leader's color, so a color change shows a switch. Each follower remembers the heading it sees each tick and responds 6–18 ticks later, including when the nearest leader changes. At setup each follower draws its own delay, correction fraction (5–12% of the remaining angle per tick), and maximum turn (2–5 degrees per tick). Every bird keeps its own cruising speed, sampled at setup from a normal distribution (mean 0.5, standard deviation 0.09 patches per tick) truncated to 0.25–0.75.
+]]></info>
+  <turtleShapes>
+    <shape name="default" rotatable="true" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="5"></point>
+        <point x="40" y="250"></point>
+        <point x="150" y="205"></point>
+        <point x="260" y="250"></point>
+      </polygon>
+    </shape>
+    <shape name="tree" rotatable="false" editableColorIndex="0">
+      <circle x="118" y="3" marked="true" color="-1920102913" diameter="94" filled="true"></circle>
+      <rectangle endX="180" startY="195" marked="false" color="-1653716737" endY="300" startX="120" filled="true"></rectangle>
+      <circle x="65" y="21" marked="true" color="-1920102913" diameter="108" filled="true"></circle>
+      <circle x="116" y="41" marked="true" color="-1920102913" diameter="127" filled="true"></circle>
+      <circle x="45" y="90" marked="true" color="-1920102913" diameter="120" filled="true"></circle>
+      <circle x="104" y="74" marked="true" color="-1920102913" diameter="152" filled="true"></circle>
+    </shape>
+  </turtleShapes>
+  <linkShapes>
+    <shape name="default" curviness="0.0">
+      <lines>
+        <line x="-0.2" visible="false">
+          <dash value="0.0"></dash>
+          <dash value="1.0"></dash>
+        </line>
+        <line x="0.0" visible="true">
+          <dash value="1.0"></dash>
+          <dash value="0.0"></dash>
+        </line>
+        <line x="0.2" visible="false">
+          <dash value="0.0"></dash>
+          <dash value="1.0"></dash>
+        </line>
+      </lines>
+      <indicator>
+        <shape name="link direction" rotatable="true" editableColorIndex="0">
+          <line endX="90" startY="150" marked="true" color="-1920102913" endY="180" startX="150"></line>
+          <line endX="210" startY="150" marked="true" color="-1920102913" endY="180" startX="150"></line>
+        </shape>
+      </indicator>
+    </shape>
+  </linkShapes>
+  <previewCommands>setup
+repeat 75 [ go ]</previewCommands>
+</model>

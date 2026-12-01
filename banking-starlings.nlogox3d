@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="utf-8"?>
+<model version="NetLogo 3D 7.0.4" snapToGrid="false">
+  <code><![CDATA[turtles-own [bank climb cruise desired-turn desired-climb]
+
+to setup
+  clear-all
+  ;; A small green disk on the ground marks the roost.
+  ask patches with [pzcor = 0 and pxcor ^ 2 + pycor ^ 2 < 36] [set pcolor green - 2]
+  create-turtles population [
+    setxyz (12 + random-float 8) (random-float 12 - 6) (9 + random-float 6)
+    set heading random-normal 0 15
+    set cruise 0.30 + random-float 0.10
+    set color white
+    set size 1.2
+  ]
+  reset-ticks
+end
+
+to go
+  ;; All birds observe the flock before anyone moves.
+  ask turtles [plan-flight]
+  ask turtles [advance-flight]
+  tick
+end
+
+to plan-flight
+  let mates min-n-of 7 other turtles [distance myself]
+  let nearest min-one-of mates [distance myself]
+  let offset-x mean [xcor] of mates - xcor
+  let offset-y mean [ycor] of mates - ycor
+  let steer-x mean [dx] of mates + 0.12 * offset-x
+  let steer-y mean [dy] of mates + 0.12 * offset-y
+  set desired-climb 0.05 * (mean [zcor] of mates - zcor) + 0.025 * (12 - zcor)
+  if distance nearest < 2 [
+    set steer-x steer-x + 2 * (xcor - [xcor] of nearest)
+    set steer-y steer-y + 2 * (ycor - [ycor] of nearest)
+    set desired-climb desired-climb + 0.25 * (zcor - [zcor] of nearest)
+  ]
+  ;; Roost attraction increases outside the preferred flight radius.
+  let radius sqrt (xcor ^ 2 + ycor ^ 2)
+  if radius > 16 [
+    let pull 0.18 * (radius - 16) / radius
+    set steer-x steer-x - pull * xcor
+    set steer-y steer-y - pull * ycor
+  ]
+  set desired-turn 0
+  if steer-x != 0 or steer-y != 0 [
+    set desired-turn subtract-headings (atan steer-x steer-y) heading
+  ]
+end
+
+to advance-flight
+  let target-bank clamp (1.4 * desired-turn) 48
+  let turn-rate 0.04 / cruise
+  ifelse banked-flight? [
+    set bank bank + clamp (target-bank - bank) 3
+    set heading heading + turn-rate * (180 / pi) * tan bank
+  ] [
+    set bank 0
+    set heading heading + turn-rate * (180 / pi) * tan target-bank
+  ]
+  ;; A bank tilts lift sideways. Vertical recovery and damping counter the loss.
+  set climb clamp (climb + 0.12 * (desired-climb - climb) - 0.04 * (1 - cos bank)) 0.3
+  let next-x xcor + cruise * sin heading
+  let next-y ycor + cruise * cos heading
+  if abs next-x >= max-pxcor + 0.5 [set heading (- heading)]
+  if abs next-y >= max-pycor + 0.5 [set heading (180 - heading)]
+  if zcor + climb < 1 or zcor + climb > max-pzcor [set climb (- climb)]
+  setxyz (xcor + cruise * sin heading) (ycor + cruise * cos heading) (zcor + climb)
+  set pitch atan climb cruise
+  set roll bank
+end
+
+to-report clamp [value magnitude]
+  report max (list (- magnitude) (min (list magnitude value)))
+end
+]]></code>
+  <widgets>
+    <view3d wrappingAllowedZ="false" x="240" wrappingAllowedX="false" y="10" minPycor="-32" height="545" showTickCounter="true" patchSize="8.0" fontSize="10" wrappingAllowedY="false" width="525" tickCounterLabel="ticks" maxPycor="32" updateMode="1" frameRate="30.0" maxPzcor="24" maxPxcor="32" minPxcor="-32" minPzcor="0"></view3d>
+    <button x="5" y="10" height="40" disableUntilTicks="false" forever="false" kind="Observer" width="105" display="setup">setup</button>
+    <button x="120" y="10" height="40" disableUntilTicks="true" forever="true" kind="Observer" width="105" display="go">go</button>
+    <slider x="5" step="10" y="60" max="400" width="220" display="population" height="50" min="50" direction="Horizontal" default="120" variable="population"></slider>
+    <switch x="5" y="120" width="220" height="40" display="banked-flight?" variable="banked-flight?" on="true"></switch>
+    <plot x="5" y="175" width="220" height="170" display="Flock altitude" xAxis="ticks" yAxis="mean height" xMin="0" xMax="100" yMin="0" yMax="24" autoPlotX="true" autoPlotY="false" legend="false">
+      <setup></setup><update></update>
+      <pen display="height" interval="1" mode="0" color="-16777216" legend="false"><setup></setup><update>plot mean [zcor] of turtles</update></pen>
+    </plot>
+  </widgets>
+  <info><![CDATA[## HOW TO RUN
+
+Open in NetLogo 3D. Choose the population, enable banked-flight?, click setup, then go. Rotate the view to see changes in altitude. The green disk marks the roost.
+
+## HOW IT WORKS
+
+Each starling steers using the headings and positions of its seven nearest flockmates in three dimensions. It avoids a close neighbour, tends toward a cruising altitude, and turns back when it strays from the roost. Birds choose their steering simultaneously. With banking enabled they roll gradually into turns, and the tilt of lift reduces vertical support. Switching banking off applies the requested turn directly and removes this lift loss. The plot tracks mean flock altitude. For paired runs enter random-seed 42 setup in the observer Command Center before each run.
+
+## SOURCE
+
+A simplified adaptation inspired by Hildenbrandt, Carere and Hemelrijk (2010), Self-organized aerial displays of thousands of starlings: a model. https://doi.org/10.1093/beheco/arq149. Flight speeds, steering weights, and timescales are illustrative, in patches and ticks.
+]]></info>
+  <turtleShapes>
+    <shape name="default" rotatable="true" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="5"></point>
+        <point x="40" y="250"></point>
+        <point x="150" y="205"></point>
+        <point x="260" y="250"></point>
+      </polygon>
+    </shape>
+    <shape name="tree" rotatable="false" editableColorIndex="0">
+      <circle x="118" y="3" marked="true" color="-1920102913" diameter="94" filled="true"></circle>
+      <rectangle endX="180" startY="195" marked="false" color="-1653716737" endY="300" startX="120" filled="true"></rectangle>
+      <circle x="65" y="21" marked="true" color="-1920102913" diameter="108" filled="true"></circle>
+      <circle x="116" y="41" marked="true" color="-1920102913" diameter="127" filled="true"></circle>
+      <circle x="45" y="90" marked="true" color="-1920102913" diameter="120" filled="true"></circle>
+      <circle x="104" y="74" marked="true" color="-1920102913" diameter="152" filled="true"></circle>
+    </shape>
+  </turtleShapes>
+  <linkShapes>
+    <shape name="default" curviness="0.0">
+      <lines>
+        <line x="-0.2" visible="false">
+          <dash value="0.0"></dash>
+          <dash value="1.0"></dash>
+        </line>
+        <line x="0.0" visible="true">
+          <dash value="1.0"></dash>
+          <dash value="0.0"></dash>
+        </line>
+        <line x="0.2" visible="false">
+          <dash value="0.0"></dash>
+          <dash value="1.0"></dash>
+        </line>
+      </lines>
+      <indicator>
+        <shape name="link direction" rotatable="true" editableColorIndex="0">
+          <line endX="90" startY="150" marked="true" color="-1920102913" endY="180" startX="150"></line>
+          <line endX="210" startY="150" marked="true" color="-1920102913" endY="180" startX="150"></line>
+        </shape>
+      </indicator>
+    </shape>
+  </linkShapes>
+  <previewCommands>setup
+repeat 75 [ go ]</previewCommands>
+</model>

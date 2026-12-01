@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="utf-8"?>
+<model version="NetLogo 3D 7.0.4" snapToGrid="false">
+  <code><![CDATA[breed [leaders leader]
+breed [followers follower]
+turtles-own [cruise-speed]
+followers-own [target-leader reaction-delay observations response-fraction max-turn]
+
+to setup
+  clear-all
+  ask patches with [pzcor = 0 and pxcor ^ 2 + pycor ^ 2 < 36] [set pcolor green - 2]
+  create-leaders leader-count [
+    place-bird
+    set color item (who mod 10)
+      [red blue green magenta brown orange violet cyan pink turquoise]
+    set size 2.4
+  ]
+  create-followers (population - leader-count) [
+    place-bird
+    set size 1
+    set reaction-delay 6 + random 13
+    set response-fraction 0.05 + random-float 0.07
+    set max-turn 2 + random-float 3
+    set observations []
+    choose-leader
+  ]
+  reset-ticks
+end
+
+to place-bird
+  setxyz random-xcor random-ycor (2 + random-float (max-pzcor - 3))
+  set pitch random-float 30 - 15
+  set heading random 360
+  set cruise-speed random-normal 0.5 0.09
+  while [cruise-speed < 0.25 or cruise-speed > 0.75] [
+    set cruise-speed random-normal 0.5 0.09
+  ]
+end
+
+to go
+  ask leaders [
+    set heading heading + random-float 36 - 18
+    let inclination subtract-headings pitch 0
+    set pitch max (list -35 (min (list 35 (inclination + random-float 10 - 5))))
+    fly
+  ]
+  ask followers [
+    choose-leader
+    respond-to-bearing [list heading pitch] of target-leader
+    fly
+  ]
+  tick
+end
+
+to respond-to-bearing [observed-bearing]
+  set observations lput observed-bearing observations
+  if length observations > reaction-delay [
+    let cue first observations
+    set observations but-first observations
+    let yaw-error subtract-headings (first cue) heading
+    let pitch-error subtract-headings (last cue) pitch
+    ;; Share the turn budget between horizontal and vertical steering.
+    let correction sqrt (yaw-error ^ 2 + pitch-error ^ 2)
+    if correction > 0 [
+      let gain min (list response-fraction (max-turn / correction))
+      set heading heading + gain * yaw-error
+      set pitch pitch + gain * pitch-error
+    ]
+  ]
+end
+
+to fly
+  if abs (xcor + cruise-speed * dx) >= max-pxcor + 0.5 [set heading (- heading)]
+  if abs (ycor + cruise-speed * dy) >= max-pycor + 0.5 [set heading (180 - heading)]
+  let next-height zcor + cruise-speed * dz
+  if next-height < 1 or next-height > max-pzcor [set pitch (- pitch)]
+  fd cruise-speed
+end
+
+to choose-leader
+  set target-leader min-one-of leaders [distance myself]
+  set color [color] of target-leader - 2
+end
+
+]]></code>
+  <widgets>
+    <view3d wrappingAllowedZ="false" x="240" wrappingAllowedX="false" y="10" minPycor="-32" height="545" showTickCounter="true" patchSize="8.0" fontSize="10" wrappingAllowedY="false" width="525" tickCounterLabel="ticks" maxPycor="32" updateMode="1" frameRate="30.0" maxPzcor="24" maxPxcor="32" minPxcor="-32" minPzcor="0"></view3d>
+    <button x="5" y="10" height="40" disableUntilTicks="false" forever="false" kind="Observer" width="105" display="setup">setup</button>
+    <button x="120" y="10" height="40" disableUntilTicks="true" forever="true" kind="Observer" width="105" display="go">go</button>
+    <slider x="5" step="10" y="60" max="1000" width="220" display="population" height="50" min="50" direction="Horizontal" default="400" variable="population"></slider>
+    <slider x="5" y="115" width="220" height="50" direction="Horizontal" min="1" max="10" step="1" default="4" display="leader-count" variable="leader-count"></slider>
+  </widgets>
+  <info><![CDATA[## HOW TO USE IT
+
+Choose the total population and number of leaders, then click setup and go. Click go again to pause. Apply population or leader-count changes with setup.
+
+## HOW IT WORKS
+
+Larger birds are leaders. Each leader wanders horizontally and varies its climb angle between -35 and 35 degrees. Every tick, after leaders move, each follower observes the heading and pitch of the nearest leader in three-dimensional space. Its color identifies that leader. It uses the observed direction after its individual delay of 6 to 18 ticks, even if it has since switched leaders.
+
+Each follower corrects 5 to 12 percent of the remaining heading and pitch difference per tick with a shared turn limit of 2 to 5 degrees. Each bird draws its own cruising speed at setup from a normal distribution (mean 0.5, standard deviation 0.09 patches per tick) truncated to 0.25–0.75. Birds reflect at the flight boundaries. Rotate the view to see climbs and dives relative to the green ground marker.
+]]></info>
+  <turtleShapes>
+    <shape name="default" rotatable="true" editableColorIndex="0">
+      <polygon color="-1920102913" filled="true" marked="true">
+        <point x="150" y="5"></point>
+        <point x="40" y="250"></point>
+        <point x="150" y="205"></point>
+        <point x="260" y="250"></point>
+      </polygon>
+    </shape>
+    <shape name="tree" rotatable="false" editableColorIndex="0">
+      <circle x="118" y="3" marked="true" color="-1920102913" diameter="94" filled="true"></circle>
+      <rectangle endX="180" startY="195" marked="false" color="-1653716737" endY="300" startX="120" filled="true"></rectangle>
+      <circle x="65" y="21" marked="true" color="-1920102913" diameter="108" filled="true"></circle>
+      <circle x="116" y="41" marked="true" color="-1920102913" diameter="127" filled="true"></circle>
+      <circle x="45" y="90" marked="true" color="-1920102913" diameter="120" filled="true"></circle>
+      <circle x="104" y="74" marked="true" color="-1920102913" diameter="152" filled="true"></circle>
+    </shape>
+  </turtleShapes>
+  <linkShapes>
+    <shape name="default" curviness="0.0">
+      <lines>
+        <line x="-0.2" visible="false">
+          <dash value="0.0"></dash>
+          <dash value="1.0"></dash>
+        </line>
+        <line x="0.0" visible="true">
+          <dash value="1.0"></dash>
+          <dash value="0.0"></dash>
+        </line>
+        <line x="0.2" visible="false">
+          <dash value="0.0"></dash>
+          <dash value="1.0"></dash>
+        </line>
+      </lines>
+      <indicator>
+        <shape name="link direction" rotatable="true" editableColorIndex="0">
+          <line endX="90" startY="150" marked="true" color="-1920102913" endY="180" startX="150"></line>
+          <line endX="210" startY="150" marked="true" color="-1920102913" endY="180" startX="150"></line>
+        </shape>
+      </indicator>
+    </shape>
+  </linkShapes>
+  <previewCommands>setup
+repeat 75 [ go ]</previewCommands>
+</model>
