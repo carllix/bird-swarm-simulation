@@ -1,0 +1,114 @@
+\documentclass[12pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[indonesian]{babel}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{times}
+\renewcommand{\ttdefault}{lmtt}
+\usepackage{graphicx}
+\usepackage{parskip}
+\usepackage{booktabs}
+\usepackage{listings}
+
+\lstdefinelanguage{NetLogo}{
+  morekeywords={to,end,ask,let,set,if,breed,turtles-own,followers-own,
+    create-leaders,create-followers,tick,of},
+  alsoletter={-?!},
+  sensitive=true,
+  morecomment=[l]{;},
+  morestring=[b]"
+}
+\lstset{
+  language=NetLogo,
+  basicstyle=\ttfamily\small,
+  columns=fullflexible,
+  keepspaces=true,
+  breaklines=true,
+  frame=single
+}
+
+\begin{document}
+
+\begin{titlepage}
+  \centering
+  {\Large\bfseries LAPORAN TUGAS BESAR 2\par}
+  \vspace{0.3cm}
+  {\Large\bfseries IF4021 PEMODELAN DAN SIMULASI\par}
+  \vspace{1.5cm}
+  {\LARGE Simulasi Kawanan Burung dengan Model Leader--Follower\par}
+  \vspace{1.5cm}
+  \includegraphics[width=5cm]{logo-itb.jpg}\par
+  \vspace{0.3cm}
+  {\large Disusun oleh\par}
+  \vspace{0.3cm}
+  \begin{tabular}{lr}
+    Syahrizal Bani Khairan & 13523063 \\
+    Carlo Angkisan & 13523091 \\
+  \end{tabular}
+  \vfill
+  {\Large\bfseries PROGRAM STUDI TEKNIK INFORMATIKA\par}
+  \vspace{0.2cm}
+  {\Large\bfseries SEKOLAH TEKNIK ELEKTRO DAN INFORMATIKA\par}
+  \vspace{0.2cm}
+  {\Large\bfseries INSTITUT TEKNOLOGI BANDUNG\par}
+  \vspace{0.2cm}
+  {\Large\bfseries 2026\par}
+\end{titlepage}
+
+\section{Apa yang Diikuti Burung?}
+
+Ketika seekor pemimpin berbelok, pengikut di model ini masih bisa terbang lurus selama beberapa tick. Kami ingin mengukur seberapa besar jeda itu memengaruhi kesamaan arah terbang. Model utamanya berupa tampak samping 2D. Satu burung adalah satu agen yang memiliki posisi, arah terbang, dan kecepatan maju sendiri.
+
+Model membuat dua jenis agen, \texttt{leaders} dan \texttt{followers}. Pemimpin membelok secara acak sampai sekitar $18^\circ$ ke kiri atau ke kanan, lalu maju. Setelah para pemimpin bergerak, tiap pengikut memilih pemimpin terdekat, mencatat arah terbangnya, dan mencoba membelok sebelum maju. Jarak dipakai saat memilih siapa yang diamati. Jika pengikut dan pemimpin sama-sama menuju kanan, keduanya dapat terus terbang sejajar meskipun terpisah jauh.
+
+\subsection{Dari pengamatan ke belokan}
+
+Saat \texttt{setup}, setiap pengikut mendapat jeda 6--18 tick, fraksi koreksi sekitar 5--12 persen, dan batas belok sekitar $2^\circ$--$5^\circ$ per tick. Ketiga nilai itu tetap selama run. Dua baris berikut menunjukkan bagaimana \texttt{respond-to-bearing} menyimpan pengamatan dan memutuskan kapan pengamatan boleh dipakai.
+
+\begin{lstlisting}
+set observed-headings lput observed-bearing observed-headings
+if length observed-headings > reaction-delay [
+\end{lstlisting}
+
+Misalnya, pengikut dengan jeda enam tick melihat pemimpin mengarah ke kanan pada pengamatan pertama. Arah itu masuk ke belakang antrean dan baru dipakai saat pengamatan ketujuh masuk. Kode mengambil arah tertua dengan \texttt{first}, menghitung selisih sudut terpendek dari arah pengikut saat itu, lalu mengeluarkan pengamatan dengan \texttt{but-first}. Kalau selisihnya $90^\circ$ dan fraksi koreksinya 10 persen, pengikut meminta belokan $9^\circ$. Jika batasnya $3^\circ$, pada tick tersebut ia hanya berbelok $3^\circ$.
+
+Pilihan pemimpin juga diperbarui setiap tick. Jika pengikut berpindah dari A ke B, warnanya langsung berubah mengikuti B. Selama antrean masih berisi arah dari A, beberapa belokan berikutnya masih dipengaruhi oleh A. Ini yang bisa dilihat saat menjalankan model dengan dua pemimpin dan memperlambat tampilan.
+
+\subsection{Perluasan ke 3D}
+
+Versi 3D menambah ketinggian pada sumbu $z$. Pengikut menyimpan \texttt{heading} dan \texttt{pitch} dalam satu pengamatan, lalu memakai satu batas koreksi untuk perubahan kedua sudut itu. Sebagai contoh, jika selisihnya $30^\circ$ mendatar dan $40^\circ$ vertikal, fraksi koreksi 0,10 memberi permintaan belok gabungan sebesar $5^\circ$. Dengan batas $3^\circ$, koreksi aktualnya menjadi $1{,}8^\circ$ mendatar dan $2{,}4^\circ$ vertikal.
+
+\clearpage
+\section{Percobaan Jeda Respons}
+
+Kami memakai satu pemimpin dan 99 pengikut dalam model 2D. Dengan hanya satu pemimpin, semua pengikut mengamati burung yang sama sepanjang run. Untuk setiap seed dari 42 sampai 46, kami menjalankan simulasi dua kali sampai tick 500. Run pertama mempertahankan jeda bawaan 6--18 tick. Pada run kedua, setelah \texttt{setup}, kami mengatur \texttt{reaction-delay} semua pengikut ke nol. Fraksi koreksi dan batas belok tetap berlaku. Kami juga memeriksa bahwa posisi dan arah pemimpin pada kelima pasangan run sama di setiap tick.
+
+Setelah semua burung bergerak, kami menghitung rata-rata selisih sudut terkecil antara arah pemimpin saat itu dan arah masing-masing pengikut. Sebagai contoh, arah $350^\circ$ dan $10^\circ$ berselisih $20^\circ$. Angka pada tabel adalah rata-rata dari tick 101 sampai 500. Seratus tick pertama memberi waktu bagi pengikut yang awalnya menghadap acak untuk mulai menyesuaikan arah.
+
+\begin{center}
+\begin{tabular}{@{}lrrr@{}}
+  \toprule
+  Seed & Jeda 0 tick & Jeda 6--18 tick & Selisih \\
+  \midrule
+  42 & $36{,}5^\circ$ & $51{,}3^\circ$ & $+14{,}9^\circ$ \\
+  43 & $50{,}4^\circ$ & $72{,}6^\circ$ & $+22{,}3^\circ$ \\
+  44 & $39{,}3^\circ$ & $50{,}1^\circ$ & $+10{,}7^\circ$ \\
+  45 & $33{,}6^\circ$ & $43{,}0^\circ$ & $+9{,}4^\circ$ \\
+  46 & $42{,}5^\circ$ & $59{,}9^\circ$ & $+17{,}3^\circ$ \\
+  \midrule
+  Rata-rata & $40{,}5^\circ$ & $55{,}4^\circ$ & $+14{,}9^\circ$ \\
+  \bottomrule
+\end{tabular}
+\end{center}
+
+Selisih dihitung sebelum pembulatan.
+
+Pada kelima seed, pengikut dengan jeda lebih jauh dari arah pemimpin saat itu. Kenaikan selisih arahnya berkisar $9{,}4^\circ$ sampai $22{,}3^\circ$. Bahkan dengan jeda nol, arah pengikut masih rata-rata berbeda $40{,}5^\circ$. Ini masuk akal karena pemimpin bisa mengubah arah tiap tick, sedangkan pengikut hanya mengoreksi sebagian selisih dan belokannya dibatasi. Pantulan di tepi dunia juga bisa mengubah arah sebelum pengukuran diambil.
+
+\section{Kesimpulan}
+
+Dalam percobaan 2D dengan satu pemimpin, jeda bawaan meningkatkan selisih arah rata-rata sebesar $14{,}9^\circ$ dibandingkan respons tanpa jeda. Hasil ini berlaku untuk pengaturan dan seed yang diuji. Percobaan ini belum mengukur efek pergantian pemimpin atau perubahan ketinggian pada versi 3D.
+
+Ringkasan per seed tersedia di \texttt{experiments/tracking-delay.csv}. Kode simulasi ada di \texttt{leader-followers.nlogox} dan \texttt{leader-followers.nlogox3d}.
+
+\end{document}

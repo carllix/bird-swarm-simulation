@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<experiments>
+  <experiment name="built-in-delay" repetitions="5" sequentialRunOrder="true" runMetricsEveryStep="true" timeLimit="500">
+    <setup>random-seed (41 + behaviorspace-run-number)
+setup
+ask followers [ if false [ set reaction-delay 0 ] ]</setup>
+    <go>go</go>
+    <metrics>
+      <metric>mean [abs (subtract-headings ([heading] of target-leader) heading)] of followers</metric>
+      <metric>[heading] of min-one-of leaders [who]</metric>
+      <metric>[xcor] of min-one-of leaders [who]</metric>
+      <metric>[ycor] of min-one-of leaders [who]</metric>
+    </metrics>
+    <constants>
+      <enumeratedValueSet variable="population">
+        <value value="100" />
+      </enumeratedValueSet>
+      <enumeratedValueSet variable="leader-count">
+        <value value="1" />
+      </enumeratedValueSet>
+    </constants>
+  </experiment>
+</experiments>
