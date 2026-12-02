@@ -88,29 +88,27 @@
 
 Video yang diberikan memperlihatkan ribuan burung jalak (\textit{starling}) yang terbang berkelompok di atas pepohonan saat matahari terbenam. Fenomena ini disebut murmurasi. Bentuk kawanan terus berubah. Kadang memadat seperti bola, kadang memanjang seperti pita, lalu terbelah dua dan menyatu kembali.
 
-Murmurasi biasanya terjadi menjelang senja di atas \textit{roost}, yaitu tempat burung jalak tidur bersama. Tidak ada burung yang memimpin kawanan. Setiap burung hanya memperhatikan beberapa tetangga terdekatnya, dan bentuk kawanan muncul dari interaksi lokal tersebut. Karena itu kami memodelkannya dengan pendekatan berbasis agen di NetLogo, dengan aturan \textit{boids} (separation, alignment, cohesion) sebagai dasarnya.
+Murmurasi biasanya terjadi menjelang senja di atas \textit{roost}, yaitu tempat burung jalak tidur bersama. Tidak ada burung yang memimpin kawanan. Setiap burung hanya memperhatikan beberapa tetangga terdekatnya, dan bentuk kawanan muncul dari interaksi lokal tersebut.
 
-Dari simulasi kami mengamati apakah aturan sederhana tersebut sudah cukup untuk memunculkan kawanan yang bergerak bersama di atas roost, dan seberapa searah kawanan itu terbang.
+Lewat simulasi, kami ingin melihat apakah aturan gerak sederhana yang hanya melihat tetangga terdekat sudah cukup untuk memunculkan kawanan yang bergerak bersama di atas roost, dan seberapa searah kawanan itu terbang.
 
-\subsection*{Interpretasi Masalah}
+\clearpage
+\section{Interpretasi Masalah}
 
 Video tidak memberikan angka atau aturan apa pun, sehingga kami menggunakan beberapa asumsi berikut:
 
 \begin{itemize}[itemsep=2pt]
+  \item Murmurasi dimodelkan dengan pendekatan berbasis agen di NetLogo, dengan aturan \textit{boids} (separation, alignment, cohesion) sebagai dasarnya.
+  \item Agen dalam model hanya burung jalak. Jumlahnya diatur dengan slider \texttt{population}.
+  \item Setiap burung menyimpan \texttt{flockmates} (tetangga yang diikuti pada \textit{tick} tersebut) dan \texttt{nearest-neighbor} (tetangga paling dekat).
   \item Dunia simulasi dibuat 2D tampak samping, sama seperti sudut pandang kamera di video. Sumbu x menyatakan posisi horizontal dan sumbu y menyatakan ketinggian. Dunia berukuran 145 $\times$ 81 \textit{patch} dan tidak \textit{wrap}.
   \item Tanah di bagian bawah tidak bisa dilewati burung. Roost berupa lima pohon di tengah bawah.
   \item Setiap burung mengikuti $k$ tetangga terdekat tanpa memedulikan jaraknya. Nilai \textit{default}-nya $k = 7$.
   \item Separation didahulukan. Kalau ada tetangga yang terlalu dekat, alignment dan cohesion dilewati pada \textit{tick} tersebut.
   \item Burung yang terlalu jauh dari roost atau terlalu dekat dengan tanah dan tepi dunia akan berbelok kembali ke arah roost.
   \item Kecepatan terbang setiap burung konstan, yaitu 0,5 \textit{patch} per \textit{tick}.
+  \item Seberapa searah kawanan terbang diukur dengan polarisasi, yaitu panjang rata-rata vektor arah semua burung. Nilai 0 berarti arahnya acak dan 1 berarti semua burung terbang ke arah yang sama. Nilai ini ditampilkan di plot \textit{Polarization}.
 \end{itemize}
-
-\clearpage
-\section{Rancangan Model}
-
-\subsection{Agen}
-
-Agen dalam model ini hanya burung jalak, jumlahnya diatur dengan slider \texttt{population}. Setiap burung menyimpan dua variabel, yaitu \texttt{flockmates} (tetangga yang diikuti pada \textit{tick} tersebut) dan \texttt{nearest-neighbor} (tetangga paling dekat).
 
 \subsection{Aturan Burung}
 
@@ -125,11 +123,11 @@ Pada setiap \textit{tick}, setiap burung menjalankan langkah berikut:
   \item Burung maju sejauh 0,5 \textit{patch}.
 \end{enumerate}
 
-Besar belokan pada langkah 2 dan 3 dibatasi sudut maksimum yang bisa diatur dari antarmuka (Tabel~\ref{tab:parameter}).
+Besar belokan pada langkah 2 dan 3 dibatasi sudut maksimum yang bisa diatur dari antarmuka.
 
-\subsection{Antarmuka}
+\subsection{Parameter}
 
-Tombol \texttt{setup} menyiapkan dunia dan burung, sedangkan \texttt{go} menjalankan simulasi. Parameter yang bisa diatur ditunjukkan pada Tabel~\ref{tab:parameter}.
+Tombol \texttt{setup} menyiapkan dunia dan burung, sedangkan \texttt{go} menjalankan simulasi. Parameter yang bisa diatur dari antarmuka ditunjukkan pada Tabel~\ref{tab:parameter}.
 
 \begin{table}[h]
   \centering
@@ -149,12 +147,8 @@ Tombol \texttt{setup} menyiapkan dunia dan burung, sedangkan \texttt{go} menjala
   \end{tabular}
 \end{table}
 
-Plot \textit{Polarization} menampilkan seberapa searah kawanan terbang. Nilainya adalah panjang rata-rata vektor arah semua burung. Nilai 0 berarti arahnya acak dan 1 berarti semua burung terbang ke arah yang sama.
-
 \clearpage
-\section{Implementasi}
-
-Model dibuat dalam satu file \texttt{murmuration.nlogox} untuk NetLogo 7.0.4. Kode aturan separation, alignment, dan cohesion diadaptasi dari model \textit{Flocking} bawaan NetLogo. Perbedaannya, tetangga dipilih berdasarkan $k$ burung terdekat, bukan radius penglihatan, lalu ditambah aturan untuk kembali ke roost dan menghindari tanah. Kode lengkap ada di Lampiran~\ref{sec:kode}.
+\section{Hasil Eksperimen}
 
 % screenshot interface NetLogo
 
@@ -168,10 +162,7 @@ Gambar~\ref{fig:view} memperlihatkan tampilan dunia simulasi. Pada awal simulasi
   \label{fig:view}
 \end{figure}
 
-\clearpage
-\section{Hasil dan Analisis}
-
-Kami menjalankan dua eksperimen dengan BehaviorSpace. Setiap kombinasi parameter dijalankan 5 kali selama 1000 \textit{tick}. Parameter lain memakai nilai \textit{default}. Grafik menampilkan rata-rata polarisasi dari 5 \textit{run} yang dihaluskan dengan rata-rata bergerak 25 \textit{tick}. Nilai pada tabel adalah rata-rata polarisasi dari \textit{tick} 500 sampai 1000, karena sebelum itu kawanan masih dalam proses terbentuk.
+Selain mengamati tampilan, kami menjalankan dua eksperimen dengan BehaviorSpace. Setiap kombinasi parameter dijalankan 5 kali selama 1000 \textit{tick}. Parameter lain memakai nilai \textit{default}. Grafik menampilkan rata-rata polarisasi dari 5 \textit{run} yang dihaluskan dengan rata-rata bergerak 25 \textit{tick}. Nilai pada tabel adalah rata-rata polarisasi dari \textit{tick} 500 sampai 1000, karena sebelum itu kawanan masih dalam proses terbentuk.
 
 \subsection{Pengaruh Jumlah Tetangga}
 
@@ -235,19 +226,19 @@ Kawanan kecil lebih cepat terbang searah. Dengan 100 burung polarisasi sudah sek
 
 Menjelang \textit{tick} 1000, polarisasi untuk 200, 400, dan 800 burung sudah mendekati nilai yang sama, yaitu sekitar 0,55. Jadi jumlah burung lebih berpengaruh pada kecepatan kawanan terbentuk daripada pada hasil akhirnya. Untuk memastikan hal ini, simulasi perlu dijalankan lebih lama dari 1000 \textit{tick}.
 
-\clearpage
-\section{Kesimpulan}
+\subsection{Kesimpulan}
 
-Model ini menunjukkan bahwa aturan separation, alignment, dan cohesion yang hanya melihat beberapa tetangga terdekat sudah cukup untuk memunculkan kawanan yang mirip dengan video. Burung yang awalnya tersebar membentuk kelompok-kelompok kecil, lalu bergabung menjadi kawanan besar yang terus berubah bentuk di atas roost. Aturan kembali ke roost membuat kawanan tetap berputar di satu area, sama seperti di video.
+Aturan separation, alignment, dan cohesion yang hanya melihat beberapa tetangga terdekat sudah cukup untuk memunculkan kawanan yang mirip dengan video. Burung yang awalnya tersebar membentuk kelompok-kelompok kecil, lalu bergabung menjadi kawanan besar yang terus berubah bentuk di atas roost. Aturan kembali ke roost membuat kawanan tetap berputar di satu area, sama seperti di video.
 
-Dari eksperimen, makin banyak tetangga yang diikuti, makin searah kawanan terbang. Jumlah burung terutama memengaruhi seberapa cepat kawanan terbentuk. Kawanan kecil cepat menyatu, sedangkan kawanan besar butuh waktu lebih lama.
+Makin banyak tetangga yang diikuti, makin searah kawanan terbang. Jumlah burung terutama memengaruhi seberapa cepat kawanan terbentuk. Kawanan kecil cepat menyatu, sedangkan kawanan besar butuh waktu lebih lama.
 
 Model ini masih sederhana. Kecepatan burung dibuat konstan, dunia hanya dua dimensi, dan tidak ada predator. Burung juga belum turun dan hinggap di pohon saat hari mulai gelap seperti di akhir video.
 
 \clearpage
-\appendix
 \section{Source Code}
 \label{sec:kode}
+
+Model dibuat dalam satu file \texttt{murmuration.nlogox} untuk NetLogo 7.0.4. Kode aturan separation, alignment, dan cohesion diadaptasi dari model \textit{Flocking} bawaan NetLogo. Perbedaannya, tetangga dipilih berdasarkan $k$ burung terdekat, bukan radius penglihatan, lalu ditambah aturan untuk kembali ke roost dan menghindari tanah.
 
 \lstinputlisting[
   rangebeginprefix={\ \ <code>},
